@@ -1,0 +1,305 @@
+
+# AI Agents Tracking & Observability Platform
+## Agent Execution Data Collection – Schema Proposal
+
+## 1. Project Overview
+
+The objective of this project is to develop an end-to-end platform for tracking, monitoring, and analyzing AI agent executions.
+
+The platform aims to collect execution data from different AI agents, validate and store this information, and make it available for monitoring and further analysis.
+
+This document presents:
+- A brief overview of the reference dataset.
+- The proposed schema for collecting data from our own AI agents.
+- The main features and attributes to be collected.
+- The proposed data collection architecture.
+- The main validation and design considerations.
+
+---
+
+## 2. Understanding the Reference Dataset
+
+**Reference dataset:** `LulaCola/AgentProcessBench`
+
+The reference dataset provides examples of AI agent execution processes. It serves as a starting point for understanding how agent executions can be represented and structured.
+
+The main objective of studying this dataset is to identify the information that describes an agent's execution, including:
+
+- Agent and task information.
+- Execution steps and operations.
+- LLM interactions.
+- Tool calls and their associated information.
+- Execution status and errors.
+- Input and output information.
+
+### 2.1 Why Do We Use This Dataset?
+
+The reference dataset helps us understand how AI agent execution information can be organized.
+
+However, our objective is not simply to reproduce the existing dataset. We aim to collect new execution data from agents that we integrate into our own platform.
+
+Therefore, we propose a common schema that can support different agents and frameworks while maintaining a consistent structure.
+
+---
+
+## 3. Proposed Dataset Schema
+
+The proposed schema is organized into three main levels:
+
+1. **Session:** Describes the overall agent execution.
+2. **Span:** Represents each individual operation performed during the execution.
+3. **Attributes:** Contains additional details related to each operation.
+
+### 3.1 Session Level
+
+A session represents one complete execution context of an AI agent.
+
+| Feature | Type | Description |
+|---|---|---|
+| `session_id` | String | Unique identifier of the session |
+| `agent_id` | String | Identifier of the agent |
+| `agent_name` | String | Name of the agent |
+| `framework` | String | Framework used by the agent |
+| `model` | String | Primary LLM model used |
+| `task_type` | String | Category of the task performed |
+| `start_time` | Timestamp | Session start time |
+| `end_time` | Timestamp | Session end time |
+| `status` | String | Overall session status |
+| `total_tokens` | Integer | Total token consumption, if available |
+| `collected_at` | Timestamp | Date and time when the data was collected |
+
+**Purpose:**
+
+The session level provides an overview of an agent's execution and groups all the operations belonging to the same execution.
+
+### 3.2 Span Level
+
+A span represents one operation performed during an agent's execution.
+
+For example, an execution can contain:
+- An LLM call.
+- A tool call.
+- A data retrieval operation.
+- Another internal operation.
+
+| Feature | Type | Description |
+|---|---|---|
+| `trace_id` | String | Identifier of the complete execution trace |
+| `span_id` | String | Unique identifier of the operation within its trace |
+| `parent_span_id` | String / Null | Identifier of the parent operation, if any |
+| `session_id` | String | Associated session identifier |
+| `name` | String | Name of the operation |
+| `type` | String | Operation type, e.g. `llm_call`, `tool_call` |
+| `start_time` | Timestamp | Operation start time |
+| `end_time` | Timestamp | Operation end time |
+| `duration_ms` | Float | Operation duration in milliseconds |
+| `status` | String | Operation status: `OK` or `ERROR` |
+| `error_message` | String / Null | Error description, if an error occurred |
+
+**Purpose:**
+
+The span level allows us to follow the different steps of an agent's execution, measure their duration, identify failures, and understand relationships between operations.
+
+### 3.3 Attributes Level
+
+Attributes contain additional information associated with a span.
+
+They provide detailed information about LLM requests, responses, token consumption, and tool executions.
+
+| Feature | Type | Description |
+|---|---|---|
+| `gen_ai.operation.name` | String | Name of the LLM operation |
+| `gen_ai.request.model` | String | Model requested |
+| `gen_ai.response.model` | String | Model that generated the response |
+| `gen_ai.usage.input_tokens` | Integer | Number of input tokens |
+| `gen_ai.usage.output_tokens` | Integer | Number of output tokens |
+| `gen_ai.response.id` | String / Null | Identifier of the LLM response |
+| `gen_ai.response.finish_reasons` | List | Reasons why the generation finished |
+| `gen_ai.input.messages` | JSON / Null | Input messages sent to the model |
+| `gen_ai.output.messages` | JSON / Null | Messages generated by the model |
+| `tool.name` | String / Null | Name of the tool involved |
+| `tool.execution.status` | String / Null | Result or status of the tool execution |
+| `tool.execution.duration_ms` | Float / Null | Duration of the tool execution in milliseconds |
+
+**Purpose:**
+
+The attributes level provides detailed information about each operation. It is flexible because not all attributes apply to every operation.
+
+For example:
+- An LLM call contains model information and token usage.
+- A tool execution contains the tool name, execution status, and duration.
+
+Attributes can be stored in a flexible JSON/JSONB structure.
+
+---
+
+## 4. Understanding the Relationship Between the Levels
+
+The three levels are connected as follows:
+
+- A **Session** groups all operations performed during one agent execution.
+- A **Trace** represents the execution flow and connects related spans.
+- A **Span** represents one individual operation within a trace.
+- **Attributes** provide additional details about a specific span.
+
+### Example
+
+An agent receives a user request and performs the following operations:
+
+1. Starts a session.
+2. Sends a request to an LLM.
+3. The LLM requests the execution of a search tool.
+4. The search tool executes and returns a result.
+5. The LLM processes the result and generates a final answer.
+6. The session ends.
+
+Each operation can be represented by a separate span, while all spans remain associated with the same execution context.
+
+---
+
+## 5. Proposed Data Collection Architecture
+
+The proposed architecture allows AI agents to send their execution information automatically to the platform.
+
+### 5.1 Collection Workflow
+
+```text
+AI Agent
+   |
+   v
+Python SDK / Instrumentation
+   |
+   v
+FastAPI Ingestion API
+   |
+   v
+Pydantic Validation
+   |
+   v
+Business Validation
+   |
+   v
+PostgreSQL Database
+```
+
+### 5.2 Components
+
+**1. AI Agents**
+
+Different agents can be integrated into the platform, even if they use different frameworks or models.
+
+**2. Python SDK / Instrumentation**
+
+The SDK provides a standardized way for agents to send their execution information.
+
+It captures relevant events such as:
+- Session start and end.
+- LLM requests and responses.
+- Tool calls and executions.
+- Operation durations.
+- Errors and execution status.
+
+**3. FastAPI**
+
+FastAPI exposes API endpoints that receive execution events sent by the agents.
+
+**4. Pydantic Validation**
+
+Pydantic validates the structure and data types of incoming requests.
+
+**5. Business Validation**
+
+Additional rules verify the consistency of the received information, such as timestamps, identifiers, and token counts.
+
+**6. PostgreSQL**
+
+Validated information is stored in the database for future monitoring, analysis, and visualization.
+
+---
+
+## 6. Important Data Validation Rules
+
+To maintain data quality and consistency, the following rules should be considered:
+
+- Required identifiers such as `session_id`, `trace_id`, and `span_id` must be provided.
+- Token counts and operation durations must be non-negative.
+- The end time must not be earlier than the start time.
+- Timestamps should follow a consistent UTC format (ISO 8601).
+- Span identifiers should be unique within their corresponding trace.
+- Status and operation types should follow predefined values.
+- Optional fields should accept null values when they are not applicable.
+- Duplicate events should be handled to avoid storing the same execution information multiple times.
+
+---
+
+## 7. Important Design Considerations
+
+### 7.1 Different Agent Frameworks
+
+Agents may use different frameworks, models, and execution structures.
+
+The proposed common schema provides a standardized representation of their execution information.
+
+### 7.2 Flexible Attributes
+
+Not every operation contains the same information.
+
+For this reason, attributes should support flexible JSON/JSONB storage.
+
+### 7.3 Tool Calls vs. Tool Executions
+
+It is important to distinguish between:
+
+- **Tool call request:** The LLM requests the use of a specific tool.
+- **Tool execution:** The tool actually runs and returns a result or an error.
+
+These two events represent different stages and should not be confused.
+
+### 7.4 Running Executions
+
+An execution may still be in progress when an event is collected.
+
+Therefore, `end_time` can be null until the operation or session is completed.
+
+### 7.5 Data Privacy
+
+Input messages, output messages, tool arguments, and tool results may contain sensitive information.
+
+A privacy mechanism should be considered to remove or mask sensitive data before storage.
+
+---
+
+## 8. Proposed Database Organization
+
+A possible relational organization in PostgreSQL is:
+
+| Table | Purpose |
+|---|---|
+| `sessions` | Stores general information about agent executions |
+| `spans` | Stores individual operations and their relationships |
+| `span_attributes` | Stores additional operation-specific attributes |
+
+The `sessions` table is linked to `spans` through `session_id`.
+
+The `span_attributes` table is linked to `spans` through the corresponding span identifier and trace.
+
+A composite uniqueness constraint on `(trace_id, span_id)` can ensure that a span is uniquely identified within its trace.
+
+---
+
+## 9. Conclusion
+
+The proposed schema provides a common structure for collecting execution information from different AI agents.
+
+By organizing the collected data into sessions, spans, and attributes, the platform can:
+
+- Track complete agent executions.
+- Monitor individual operations.
+- Measure execution durations and token consumption.
+- Identify errors and failed operations.
+- Analyze LLM interactions and tool executions.
+- Prepare structured data for monitoring and further analysis.
+
+This schema represents an initial proposal and should be validated with the project team before implementation.
+
+The next step is to implement the collection mechanism using a Python SDK and a FastAPI endpoint, followed by data validation and storage in PostgreSQL.
