@@ -5,11 +5,31 @@ __pycache__/
 venv/
 .env
 
-# Data files
-data/raw/*
-data/bronze/*
-data/silver/*
-data/gold/*
+# Data files: ignore generated datasets
+data/raw/**/*.parquet
+data/raw/**/*.json
+data/raw/**/*.csv
+
+data/bronze/**/*.parquet
+data/bronze/**/*.json
+data/bronze/**/*.csv
+
+data/silver/**/*.parquet
+data/silver/**/*.json
+data/silver/**/*.csv
+
+data/gold/**/*.parquet
+data/gold/**/*.json
+data/gold/**/*.csv
+
+# DVC local cache
+.dvc/cache/
+
+# Allow DVC tracking files
+!data/raw/**/*.dvc
+!data/bronze/**/*.dvc
+!data/silver/**/*.dvc
+!data/gold/**/*.dvc
 
 # Keep folder structure
 !data/raw/.gitkeep
