@@ -1,0 +1,4 @@
+[core]
+    remote = origin
+['remote "origin"']
+    url = https://dagshub.com/ghada.tlili/AI-Agents-Tracking-Observability-Platform.dvc
