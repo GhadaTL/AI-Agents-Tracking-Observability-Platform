@@ -190,3 +190,57 @@ Next:
 - Integrate DVC and DagsHub.
 - Integrate live agent telemetry once the backend collection component is ready.
 - Extend the common pipeline to support both public and live data sources.
+
+## MLOP-11 — Develop ML Features
+
+### Objective
+
+Transform the Gold analytical data into session-level numerical features
+for downstream machine learning tasks, including anomaly detection.
+
+### Implementation
+
+1. Built session-level features by combining Silver sessions, spans,
+   and span attributes.
+2. Calculated span duration from start and end timestamps.
+3. Aggregated duration statistics per session:
+   - Average duration
+   - Maximum duration
+   - Total span duration
+   - 95th percentile duration
+4. Aggregated token usage and tool-call information per session.
+5. Added session-level indicators such as span count, status code 2
+   count, and number of unique models.
+6. Profiled feature distributions, missing values, duplicate features,
+   correlations, and skewness.
+7. Prepared a numerical dataset for downstream ML experiments by
+   selecting 11 features and applying log1p to 8 skewed features.
+
+### Output
+
+- `session_features.parquet`: 1,781 sessions with session-level
+  features and descriptive metadata.
+- `session_ml_features.parquet`: 1,781 sessions with 11 numerical
+  features prepared for ML.
+
+### Validation
+
+- 1,781 unique sessions.
+- No missing values in the prepared ML features.
+- No invalid or infinite numerical values.
+- No negative feature values.
+- Session token totals match the sum of input and output tokens.
+- All 38,052 spans have calculable durations.
+- Feature preparation validation passed.
+
+### Scope
+
+This task covers data engineering and feature preparation.
+Model training, hyperparameter tuning, anomaly detection evaluation,
+and ML experiment tracking are handled by the ML/MLOps workstream.
+
+### Data scope
+
+The current implementation uses the public Exgentic agent traces
+dataset. Integration and validation with live-agent telemetry will
+follow when the backend data collection pipeline is available.
